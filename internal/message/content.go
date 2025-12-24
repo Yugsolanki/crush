@@ -495,11 +495,21 @@ func (m *Message) ToAIMessage() []fantasy.Message {
 	case Assistant:
 		var parts []fantasy.MessagePart
 		text := strings.TrimSpace(m.Content().Text)
+		reasoning := m.ReasoningContent()
+
+		// For MiMo models we need to manually pass back the reasoning content in the history.
+		if strings.Contains(strings.ToLower(m.Model), "mimo-v2-flash") && reasoning.Thinking != "" {
+			if text != "" {
+				text = fmt.Sprintf("<think>%s</think>\n\n%s", reasoning.Thinking, text)
+			} else {
+				text = fmt.Sprintf("<think>%s</think>", reasoning.Thinking)
+			}
+		}
+
 		if text != "" {
 			parts = append(parts, fantasy.TextPart{Text: text})
 		}
-		reasoning := m.ReasoningContent()
-		if reasoning.Thinking != "" {
+		if reasoning.Thinking != "" && !strings.Contains(strings.ToLower(m.Model), "mimo-v2-flash") {
 			reasoningPart := fantasy.ReasoningPart{Text: reasoning.Thinking, ProviderOptions: fantasy.ProviderOptions{}}
 			if reasoning.Signature != "" {
 				reasoningPart.ProviderOptions[anthropic.Name] = &anthropic.ReasoningOptionMetadata{
